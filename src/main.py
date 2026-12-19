@@ -1,22 +1,19 @@
 import flet as ft
 
-
-NAVY = "#0B1220"
-NAVY_CARD = "#121E30"
-BLUE = "#3987FF"
-MUTED = "#9AA9BC"
-WHITE = "#F4F7FB"
-
+NAVY = "#0B1424"
+PANEL = "#121F33"
+BLUE = "#168BFF"
+TEXT = "#F4F7FB"
+MUTED = "#9AAAC0"
 
 MODULES = [
-    ("File Tools", "Kelola dan periksa file", ft.Icons.FOLDER_OPEN),
-    ("Developer Tools", "Utilitas untuk kebutuhan teknis", ft.Icons.CODE),
-    ("Device Tools", "Informasi perangkat Android", ft.Icons.SMARTPHONE),
-    ("Text Tools", "Analisis dan pengolahan teks", ft.Icons.TEXT_FIELDS),
-    ("Security Tools", "Utilitas keamanan dasar", ft.Icons.SHIELD),
-    ("Project Tools", "Kelola konfigurasi proyek", ft.Icons.WORKSPACES),
+    ("File Tools", "Kelola dan periksa file.", ft.Icons.FOLDER_OPEN),
+    ("Developer Tools", "Utilitas kebutuhan teknis.", ft.Icons.CODE),
+    ("Device Tools", "Informasi perangkat Android.", ft.Icons.SMARTPHONE),
+    ("Text Tools", "Analisis dan pengolahan teks.", ft.Icons.TEXT_FIELDS),
+    ("Security Tools", "Utilitas keamanan dasar.", ft.Icons.SHIELD),
+    ("Project Tools", "Manajemen dan konfigurasi proyek.", ft.Icons.WORKSPACES),
 ]
-
 
 def main(page: ft.Page):
     page.title = "Virzon Tools"
@@ -25,222 +22,138 @@ def main(page: ft.Page):
     page.padding = 0
     page.scroll = ft.ScrollMode.AUTO
 
-    current_page = {"name": "Home"}
+    body = ft.Column(spacing=16, expand=True, scroll=ft.ScrollMode.AUTO)
 
-    content = ft.Column(spacing=16, expand=True)
-    page_body = ft.Container(
-        content=content,
-        padding=20,
-        expand=True,
-    )
+    def logo(size=52):
+        return ft.Image(src="assets/virzon-symbol.png", width=size,
+                        height=size, fit=ft.ImageFit.CONTAIN)
 
-    def heading(title, subtitle=""):
-        items = [
-            ft.Text(title, size=25, weight=ft.FontWeight.BOLD, color=WHITE)
-        ]
+    def heading(title, subtitle=None):
+        controls = [ft.Text(title, size=24, weight=ft.FontWeight.BOLD, color=TEXT)]
         if subtitle:
-            items.append(ft.Text(subtitle, size=13, color=MUTED))
-        return ft.Column(controls=items, spacing=5)
+            controls.append(ft.Text(subtitle, size=13, color=MUTED))
+        return ft.Column(controls=controls, spacing=4)
+
+    def set_body(controls):
+        body.controls = controls
+        page.update()
+
+    def show_home():
+        controls = [
+            ft.Row([logo(), ft.Column([
+                ft.Text("VIRZON", size=23, weight=ft.FontWeight.BOLD, color=TEXT),
+                ft.Text("TOOLS  •  v0.3.1", size=11, color=BLUE,
+                        weight=ft.FontWeight.BOLD),
+            ], spacing=2)], spacing=12, vertical_alignment=ft.CrossAxisAlignment.CENTER),
+            heading("Smart Tools. All-in-One.", "Your everyday utility toolkit."),
+            ft.Container(content=ft.Column([
+                ft.Text("Welcome to Virzon Tools", size=17, weight=ft.FontWeight.BOLD),
+                ft.Text("Berbagai utilitas dalam satu aplikasi. Pilih kategori "
+                        "untuk melihat modul yang tersedia.", size=13, color=MUTED),
+            ], spacing=8), padding=18, bgcolor="#172943", border_radius=18),
+            heading("Kategori Tools", "Pilih kategori untuk melanjutkan"),
+        ]
+        controls += [module_card(*m) for m in MODULES]
+        set_body(controls)
+
+    def module_page(name, description, icon):
+        set_body([
+            ft.Row([
+                ft.IconButton(icon=ft.Icons.ARROW_BACK, icon_color=TEXT,
+                              on_click=lambda e: show_tools()),
+                heading(name, "Modul Virzon Tools"),
+            ], vertical_alignment=ft.CrossAxisAlignment.CENTER),
+            ft.Container(content=ft.Column([
+                ft.Icon(icon, size=42, color=BLUE),
+                ft.Text(name, size=19, weight=ft.FontWeight.BOLD),
+                ft.Text(description, color=MUTED, size=13),
+                ft.Divider(color="#2A3A50"),
+                ft.Text("Modul sedang dalam tahap pengembangan.",
+                        weight=ft.FontWeight.BOLD),
+                ft.Text("Halaman kategori sudah terhubung. Fungsi utilitas "
+                        "akan ditambahkan dan diuji pada tahap implementasi modul.",
+                        color=MUTED, size=13),
+            ], spacing=12), padding=20, bgcolor=PANEL, border_radius=18)
+        ])
 
     def module_card(name, description, icon):
         return ft.Container(
-            content=ft.Row(
-                controls=[
-                    ft.Container(
-                        content=ft.Icon(icon, color=BLUE, size=25),
-                        width=48,
-                        height=48,
-                        bgcolor="#1B3150",
-                        border_radius=14,
-                        alignment=ft.Alignment.CENTER,
-                    ),
-                    ft.Column(
-                        controls=[
-                            ft.Text(name, size=15, weight=ft.FontWeight.BOLD),
-                            ft.Text(description, size=12, color=MUTED),
-                        ],
-                        spacing=4,
-                        expand=True,
-                    ),
-                    ft.Icon(ft.Icons.CHEVRON_RIGHT, color=MUTED),
-                ],
-                spacing=13,
-                vertical_alignment=ft.CrossAxisAlignment.CENTER,
-            ),
-            padding=14,
-            bgcolor=NAVY_CARD,
-            border_radius=16,
+            content=ft.Row([
+                ft.Container(content=ft.Icon(icon, color=BLUE, size=24),
+                             width=48, height=48, bgcolor="#172943",
+                             border_radius=14, alignment=ft.Alignment.CENTER),
+                ft.Column([
+                    ft.Text(name, size=15, weight=ft.FontWeight.BOLD, color=TEXT),
+                    ft.Text(description, size=12, color=MUTED),
+                ], spacing=4, expand=True),
+                ft.Icon(ft.Icons.CHEVRON_RIGHT, color=MUTED),
+            ], spacing=13, vertical_alignment=ft.CrossAxisAlignment.CENTER),
+            padding=13, bgcolor=PANEL, border_radius=16, ink=True,
+            on_click=lambda e: module_page(name, description, icon),
         )
 
-    def show_home():
-        content.controls = [
-            ft.Row(
-                controls=[
-                    ft.Container(
-                        content=ft.Text(
-                            "V", size=27, weight=ft.FontWeight.BOLD,
-                            color=WHITE,
-                        ),
-                        width=54, height=54, bgcolor="#1B3150",
-                        border_radius=16, alignment=ft.Alignment.CENTER,
-                        border=ft.Border.all(1, BLUE),
-                    ),
-                    ft.Column(
-                        controls=[
-                            ft.Text("VIRZON", size=23, weight=ft.FontWeight.BOLD),
-                            ft.Text("TOOLS  •  v0.3.0", size=11, color=MUTED),
-                        ],
-                        spacing=2,
-                    ),
-                ],
-                spacing=13,
-                vertical_alignment=ft.CrossAxisAlignment.CENTER,
-            ),
-            ft.Container(height=4),
-            heading("Utility Toolkit", "Satu tempat untuk berbagai kebutuhan."),
-            ft.Container(
-                content=ft.Column(
-                    controls=[
-                        ft.Text("Selamat datang di Virzon Tools", size=17,
-                                weight=ft.FontWeight.BOLD),
-                        ft.Text(
-                            "Pilih kategori untuk melihat kumpulan utilitas. "
-                            "Fitur akan diaktifkan secara bertahap pada setiap modul.",
-                            size=13, color=MUTED,
-                        ),
-                    ],
-                    spacing=8,
-                ),
-                padding=18,
-                bgcolor="#142B49",
-                border_radius=18,
-                border=ft.Border.all(1, "#244A78"),
-            ),
-            heading("Kategori Tools", "Ruang kerja utama Virzon Tools"),
-        ]
-        for name, description, icon in MODULES:
-            content.controls.append(module_card(name, description, icon))
-        page.update()
-
-    def show_modules():
-        content.controls = [
-            heading("Semua Tools", "Kategori modul Virzon Tools")
-        ]
-        for name, description, icon in MODULES:
-            content.controls.append(module_card(name, description, icon))
-        page.update()
+    def show_tools():
+        set_body([heading("Semua Tools", "Kategori modul Virzon Tools")] +
+                 [module_card(*m) for m in MODULES])
 
     def show_settings():
-        content.controls = [
+        set_body([
             heading("Settings", "Pengaturan aplikasi"),
-            ft.Container(
-                content=ft.Column(
-                    controls=[
-                        ft.Text("Tema aplikasi", weight=ft.FontWeight.BOLD),
-                        ft.Text("Dark Navy", color=MUTED, size=13),
-                        ft.Divider(color="#26364A"),
-                        ft.Text("Versi aplikasi", weight=ft.FontWeight.BOLD),
-                        ft.Text("Virzon Tools v0.3.0", color=MUTED, size=13),
-                        ft.Divider(color="#26364A"),
-                        ft.Text("Penyimpanan", weight=ft.FontWeight.BOLD),
-                        ft.Text(
-                            "Pengaturan dan data lokal akan menggunakan "
-                            "penyimpanan privat aplikasi pada tahap implementasi.",
-                            color=MUTED, size=13,
-                        ),
-                    ],
-                    spacing=10,
-                ),
-                padding=18, bgcolor=NAVY_CARD, border_radius=16,
-            ),
-        ]
-        page.update()
+            ft.Container(content=ft.Column([
+                ft.Text("Tampilan", weight=ft.FontWeight.BOLD),
+                ft.Text("Dark Navy Premium", color=MUTED, size=13),
+                ft.Divider(color="#2A3A50"),
+                ft.Text("Versi aplikasi", weight=ft.FontWeight.BOLD),
+                ft.Text("Virzon Tools v0.3.1", color=MUTED, size=13),
+                ft.Divider(color="#2A3A50"),
+                ft.Text("Penyimpanan", weight=ft.FontWeight.BOLD),
+                ft.Text("Pengaturan dan data lokal akan menggunakan "
+                        "penyimpanan privat aplikasi.", color=MUTED, size=13),
+            ], spacing=10), padding=18, bgcolor=PANEL, border_radius=16)
+        ])
 
     def show_about():
-        content.controls = [
-            heading("Tentang Virzon", "Informasi produk"),
-            ft.Container(
-                content=ft.Column(
-                    controls=[
-                        ft.Text("VIRZON TOOLS", size=21,
-                                weight=ft.FontWeight.BOLD),
-                        ft.Text("Android Utility Toolkit", color=BLUE),
-                        ft.Text(
-                            "Virzon Tools adalah aplikasi utilitas Android "
-                            "yang dikembangkan oleh brand Virzon. Aplikasi "
-                            "dirancang modular agar fitur dapat ditambahkan "
-                            "dan dikembangkan secara bertahap.",
-                            color=MUTED, size=13,
-                        ),
-                        ft.Divider(color="#26364A"),
-                        ft.Text("Version: 0.3.0", size=12),
-                        ft.Text("Built with Python + Flet", size=12,
-                                color=MUTED),
-                    ],
-                    spacing=10,
-                ),
-                padding=18, bgcolor=NAVY_CARD, border_radius=16,
-            ),
-        ]
-        page.update()
+        set_body([
+            ft.Container(content=logo(88), alignment=ft.Alignment.CENTER),
+            ft.Text("VIRZON TOOLS", size=23, weight=ft.FontWeight.BOLD,
+                    color=TEXT, text_align=ft.TextAlign.CENTER),
+            ft.Text("Smart Tools. All-in-One.", color=BLUE,
+                    text_align=ft.TextAlign.CENTER),
+            ft.Container(content=ft.Column([
+                ft.Text("Tentang Virzon", size=17, weight=ft.FontWeight.BOLD),
+                ft.Text("Virzon adalah brand teknologi yang mengembangkan "
+                        "berbagai utilitas digital. Virzon Tools merupakan "
+                        "aplikasi Android utility toolkit modular.",
+                        size=13, color=MUTED),
+                ft.Divider(color="#2A3A50"),
+                ft.Text("Founder / Developer", weight=ft.FontWeight.BOLD),
+                ft.Text("Malgath Cargeiros", color=MUTED, size=13),
+                ft.Text("Website resmi", weight=ft.FontWeight.BOLD),
+                ft.Text("https://virnophas.netlify.app/", color=BLUE, size=13),
+                ft.Text("Version 0.3.1", color=MUTED, size=12),
+            ], spacing=9), padding=18, bgcolor=PANEL, border_radius=16)
+        ])
 
-    def navigate(name):
-        current_page["name"] = name
-        if name == "Home":
-            show_home()
-        elif name == "Tools":
-            show_modules()
-        elif name == "Settings":
-            show_settings()
-        else:
-            show_about()
-
-    def nav_button(label, icon, target):
+    def nav(label, icon, callback):
         return ft.Button(
-            content=ft.Column(
-                controls=[
-                    ft.Icon(icon, size=19),
-                    ft.Text(label, size=10),
-                ],
-                spacing=2,
-                horizontal_alignment=ft.CrossAxisAlignment.CENTER,
-            ),
-            on_click=lambda e: navigate(target),
-            style=ft.ButtonStyle(
-                bgcolor="#16263B",
-                color=WHITE,
-                padding=10,
-                shape=ft.RoundedRectangleBorder(radius=12),
-            ),
-            expand=True,
+            content=ft.Column([ft.Icon(icon, size=19), ft.Text(label, size=10)],
+                              spacing=2,
+                              horizontal_alignment=ft.CrossAxisAlignment.CENTER),
+            on_click=lambda e: callback(), expand=True,
+            style=ft.ButtonStyle(bgcolor="#172943", color=TEXT, padding=9,
+                                 shape=ft.RoundedRectangleBorder(radius=12)),
         )
 
-    bottom_nav = ft.Container(
-        content=ft.Row(
-            controls=[
-                nav_button("Home", ft.Icons.HOME, "Home"),
-                nav_button("Tools", ft.Icons.APPS, "Tools"),
-                nav_button("Settings", ft.Icons.SETTINGS, "Settings"),
-                nav_button("About", ft.Icons.INFO_OUTLINE, "About"),
-            ],
-            spacing=8,
-        ),
-        padding=12,
-        bgcolor="#0E1929",
-        border=ft.Border.only(top=ft.BorderSide(1, "#26364A")),
-    )
+    bottom = ft.Container(content=ft.Row([
+        nav("Home", ft.Icons.HOME, show_home),
+        nav("Tools", ft.Icons.APPS, show_tools),
+        nav("Settings", ft.Icons.SETTINGS, show_settings),
+        nav("About", ft.Icons.INFO_OUTLINE, show_about),
+    ], spacing=7), padding=12, bgcolor="#0A1220",
+        border=ft.Border.only(top=ft.BorderSide(1, "#26364A")))
 
-    page.add(
-        ft.Column(
-            controls=[
-                page_body,
-                bottom_nav,
-            ],
-            spacing=0,
-            expand=True,
-        )
-    )
+    page.add(ft.Column([ft.Container(body, padding=20, expand=True), bottom],
+                       spacing=0, expand=True))
     show_home()
-
 
 ft.run(main)
