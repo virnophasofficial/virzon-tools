@@ -1,26 +1,42 @@
-# virzon-tools
-Official Android Utility Toolkit by Virzon — built with Python and Flet.
-
 # VIRZON TOOLS
 
 **Smart Tools. All-in-One.**
 
 - Product: Virzon Tools
-- Version: 0.3.1
+- Version: 0.4.0
 - Founder / Developer: Malgath Cargeiros
-- Framework: Python + Flet
+- Framework: Python + Flet 1.1.3
 - Official website: https://virnophas.netlify.app/
-- Repository visibility: Private
 
-## What's new in 0.3.1
-- Added Virzon logo artwork and branding assets.
-- Added brand identity to Dashboard and About.
-- Category cards now open their module landing pages.
-- Added founder and official website information.
+## What's new in 0.4.0
+
+### Branding
+- Added `src/assets/icon.png` for generated platform launcher icons.
+- Added `src/assets/splash.png` for the startup splash artwork.
+- Dark Navy splash background.
+
+### Functional Text Tools
+- Text Analyzer
+- Word Counter
+- Text Cleaner
+- Case Converter
+- Text Comparator
+- Duplicate Line Remover
+
+### Functional Developer Tools
+- Hash Generator (MD5, SHA-1, SHA-256, SHA-512)
+- Hash Verification
+- Base64 Encoder / Decoder
+- JSON Formatter / Validator
+- UUID v4 Generator
+- URL Encoder / Decoder
+
+All listed tools process input locally on the device. The remaining File, Device,
+Security, and Project categories are roadmap placeholders and are not represented
+as completed features in this release.
 
 ## Build
-Run the `Build Virzon Tools APK` workflow in GitHub Actions and download
-the APK from the completed workflow's Artifacts section.
+Run `Build Virzon Tools APK` in GitHub Actions and download the APK from Artifacts.
 
 ## Security
 Never commit credentials, Telegram sessions, API keys, password vaults,
