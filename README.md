@@ -3,34 +3,25 @@ Official Android Utility Toolkit by Virzon — built with Python and Flet.
 
 # VIRZON TOOLS
 
-**Android Utility Toolkit by Virzon**
+**Smart Tools. All-in-One.**
 
 - Product: Virzon Tools
-- Version: 0.3.0
+- Version: 0.3.1
+- Founder / Developer: Malgath Cargeiros
 - Framework: Python + Flet
-- Distribution: Android APK
-- Repository: Private
+- Official website: https://virnophas.netlify.app/
+- Repository visibility: Private
 
-## Project status
+## What's new in 0.3.1
+- Added Virzon logo artwork and branding assets.
+- Added brand identity to Dashboard and About.
+- Category cards now open their module landing pages.
+- Added founder and official website information.
 
-This repository is the new development home for Virzon Tools. The initial
-application foundation includes a dashboard, category navigation, Settings,
-and About pages. The category cards are currently module entry points;
-individual utilities will be implemented in subsequent development stages.
+## Build
+Run the `Build Virzon Tools APK` workflow in GitHub Actions and download
+the APK from the completed workflow's Artifacts section.
 
-## Build APK with GitHub Actions
-
-1. Create a **Private** GitHub repository named `virzon-tools`.
-2. Upload the project files while preserving the folder structure.
-3. Open the repository's **Actions** tab.
-4. Select **Build Virzon Tools APK**.
-5. Run the workflow with **Run workflow**, or push a commit to `main`.
-6. Open the completed workflow run and download the APK from **Artifacts**.
-
-## Development principles
-
-- Keep personal credentials, Telegram sessions, and private vault data out
-  of this repository.
-- Do not commit API keys, passwords, tokens, or private user data.
-- Build and test each module before treating it as a completed feature.
-- Keep Virzon Uploader as a separate product.
+## Security
+Never commit credentials, Telegram sessions, API keys, password vaults,
+or private user data to this repository.
