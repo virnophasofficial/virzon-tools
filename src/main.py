@@ -25,8 +25,11 @@ def main(page: ft.Page):
     body = ft.Column(spacing=16, expand=True, scroll=ft.ScrollMode.AUTO)
 
     def logo(size=52):
-        return ft.Image(src="assets/virzon-symbol.png", width=size,
-                        height=size, fit=ft.ImageFit.CONTAIN)
+    return ft.Image(
+        src="assets/virzon-symbol.png",
+        width=size,
+        height=size,
+    )
 
     def heading(title, subtitle=None):
         controls = [ft.Text(title, size=24, weight=ft.FontWeight.BOLD, color=TEXT)]
