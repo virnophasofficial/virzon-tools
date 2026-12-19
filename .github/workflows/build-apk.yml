@@ -1,15 +1,31 @@
+
 name: Build Virzon Tools APK
+
 on:
   workflow_dispatch:
   push:
     branches: [main]
+
 permissions:
   contents: read
+
 jobs:
   build-apk:
     runs-on: ubuntu-latest
+
     steps:
-      - uses: actions/checkout@v6
+      - name: Checkout Repository
+        uses: actions/checkout@v6
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.9'
+          channel: stable
+
+      - name: Accept Android SDK Licenses
+        run: yes | flutter doctor --android-licenses
+
       - name: Build Android APK
         id: build
         uses: flet-dev/flet-build-action@v1
@@ -18,7 +34,8 @@ jobs:
           runner-python-version: "3.14"
           bundled-python-version: "3.14"
           build-number: ${{ github.run_number }}
-      - name: Upload APK artifact
+
+      - name: Upload APK Artifact
         uses: actions/upload-artifact@v7
         with:
           path: ${{ steps.build.outputs.archive-path }}
