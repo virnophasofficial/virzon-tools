@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+build/
+dist/
+.dart_tool/
+.flet/
+*.apk
+*.aab
+.env
+*.session
