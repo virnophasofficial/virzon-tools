@@ -1,6 +1,6 @@
 [project]
 name = "virzon-tools"
-version = "0.4.2"
+version = "0.5.1"
 description = "Virzon Tools - Android Utility Toolkit"
 readme = "README.md"
 requires-python = ">=3.14,<3.15"
