@@ -1,15 +1,18 @@
 import base64
 import difflib
 import hashlib
+import html
 import hmac
 import json
 import re
 import uuid
+import unicodedata
+from datetime import datetime, timezone
 from urllib.parse import quote, unquote
 
 import flet as ft
 
-APP_VERSION = "0.5.1"
+APP_VERSION = "0.5.2"
 NAVY, PANEL, PANEL_ALT = "#0B1424", "#121F33", "#172943"
 BLUE, TEXT, MUTED, BORDER = "#168BFF", "#F4F7FB", "#9AAAC0", "#26364A"
 
@@ -21,6 +24,10 @@ TEXT_TOOLS = [
     ("Case Converter", "Ubah kapitalisasi teks.", ft.Icons.TEXT_FIELDS),
     ("Text Comparator", "Bandingkan dua teks.", ft.Icons.COMPARE),
     ("Duplicate Line Remover", "Hapus baris yang berulang.", ft.Icons.FILTER_LIST),
+    ("Line Sorter", "Urutkan baris A–Z atau Z–A.", ft.Icons.SORT_BY_ALPHA),
+    ("Text Reverser", "Balik teks atau urutan setiap baris.", ft.Icons.SWAP_HORIZ),
+    ("Link & Email Extractor", "Ambil tautan dan alamat email dari teks.", ft.Icons.LINK),
+    ("Slug Generator", "Buat slug URL dari judul atau teks.", ft.Icons.TEXT_FIELDS),
 ]
 DEV_TOOLS = [
     ("Hash Generator", "Buat hash MD5, SHA-1, SHA-256, dan SHA-512.", ft.Icons.FINGERPRINT),
@@ -29,12 +36,16 @@ DEV_TOOLS = [
     ("JSON Formatter", "Format dan validasi JSON.", ft.Icons.DATA_OBJECT),
     ("UUID Generator", "Buat UUID versi 4.", ft.Icons.TAG),
     ("URL Encoder / Decoder", "Encode dan decode karakter URL.", ft.Icons.LINK),
+    ("HTML Encoder / Decoder", "Encode dan decode karakter HTML.", ft.Icons.CODE),
+    ("Regex Tester", "Uji pola regular expression pada teks.", ft.Icons.FIND_IN_PAGE),
+    ("Timestamp Converter", "Konversi Unix timestamp dan tanggal ISO.", ft.Icons.ACCESS_TIME),
+    ("Color Converter", "Konversi kode warna HEX dan RGB.", ft.Icons.PALETTE),
 ]
 CATEGORIES = [
     ("File Tools", "Informasi dan pengelolaan file.", ft.Icons.FOLDER_OPEN, "Segera hadir"),
-    ("Developer Tools", "Utilitas teknis dan developer.", ft.Icons.CODE, "6 tools aktif"),
+    ("Developer Tools", "Utilitas teknis dan developer.", ft.Icons.CODE, "10 tools aktif"),
     ("Device Tools", "Informasi perangkat Android.", ft.Icons.SMARTPHONE, "Segera hadir"),
-    ("Text Tools", "Analisis dan pengolahan teks.", ft.Icons.TEXT_FIELDS, "6 tools aktif"),
+    ("Text Tools", "Analisis dan pengolahan teks.", ft.Icons.TEXT_FIELDS, "11 tools aktif"),
     ("Security Tools", "Utilitas keamanan dasar.", ft.Icons.SHIELD, "Segera hadir"),
     ("Project Tools", "Manajemen dan konfigurasi proyek.", ft.Icons.WORKSPACES, "Segera hadir"),
 ]
@@ -203,6 +214,7 @@ def main(page: ft.Page):
         ])
         start = ft.TextField(label="Mulai (indeks)", value="0", expand=True)
         end = ft.TextField(label="Akhir (indeks, tidak termasuk)", value="0", expand=True)
+        target_text = field("Teks/kata tertentu yang ingin diformat")
         manual_style = ft.Dropdown(label="Format manual", value="Bold", options=[
             ft.dropdown.Option(v) for v in ["Bold", "Italic", "Bold Italic", "Monospace", "Strikethrough", "Normal"]
         ])
@@ -280,6 +292,21 @@ def main(page: ft.Page):
             status.value = f"Format {manual_style.value} diterapkan pada indeks {a}–{b}. Format bagian lain tetap dipertahankan."
             page.update()
 
+        def select_by_text():
+            raw = source.value or ""
+            needle = target_text.value or ""
+            if not needle:
+                status.value = "Isi teks/kata yang ingin diformat terlebih dahulu."
+                page.update()
+                return
+            a = raw.find(needle)
+            if a < 0:
+                status.value = "Teks yang dicari tidak ditemukan. Periksa kembali ejaan dan spasi."
+                page.update()
+                return
+            start.value, end.value = str(a), str(a + len(needle))
+            manual()
+
         def reset():
             current["spans"] = []
             render()
@@ -295,8 +322,11 @@ def main(page: ft.Page):
                 action_button("Terapkan ke seluruh teks", automatic, ft.Icons.AUTO_FIX_HIGH),
                 ft.Divider(color=BORDER),
                 ft.Text("3. Format manual pada bagian tertentu", weight=ft.FontWeight.BOLD, size=12),
-                ft.Text("Contoh: untuk memformat kata ke-2 sampai ke-5, isi indeks mulai dan akhir. Indeks akhir tidak termasuk.", size=10, color=MUTED),
-                ft.Row([start, end], spacing=8), manual_style,
+                ft.Text("Cara mudah: masukkan kata atau kalimat yang ingin diformat. Cara presisi: gunakan indeks karakter di bawah.", size=10, color=MUTED),
+                target_text,
+                ft.Row([manual_style, action_button("Format teks yang dicari", select_by_text, ft.Icons.FORMAT_BOLD)], spacing=8, vertical_alignment=ft.CrossAxisAlignment.CENTER),
+                ft.Text("Atau tentukan rentang karakter secara manual (indeks akhir tidak termasuk).", size=9, color=MUTED),
+                ft.Row([start, end], spacing=8),
                 action_button("Terapkan ke bagian terpilih", manual, ft.Icons.FORMAT_BOLD),
                 ft.Text("4. Preview hasil", weight=ft.FontWeight.BOLD, size=12), output_unicode,
                 output_markup,
@@ -305,6 +335,51 @@ def main(page: ft.Page):
                 ft.Text("Unicode menampilkan gaya huruf secara langsung. Markup menggunakan penanda yang diproses aplikasi tujuan. Dukungan karakter dan markup dapat berbeda antarplatform.", size=9, color=MUTED),
             ], spacing=9), 12),
         ])
+
+    def line_sorter():
+        x = field("Masukkan daftar/baris teks", True, 5)
+        order = ft.Dropdown(label="Urutan", value="A–Z", options=[ft.dropdown.Option("A–Z"), ft.dropdown.Option("Z–A")])
+        unique = ft.Checkbox(label="Hapus baris duplikat", value=False)
+        def run():
+            lines = (x.value or "").splitlines()
+            if unique.value:
+                seen, clean = set(), []
+                for line in lines:
+                    key = line.casefold()
+                    if key not in seen:
+                        seen.add(key); clean.append(line)
+                lines = clean
+            lines = sorted(lines, key=str.casefold, reverse=(order.value == "Z–A"))
+            return "\n".join(lines)
+        tool_screen("Line Sorter", "Urutkan baris teks secara alfabetis.", [x, order, unique], run)
+
+    def text_reverser():
+        x = field("Masukkan teks", True, 5)
+        mode = ft.Dropdown(label="Mode", value="Balik seluruh teks", options=[ft.dropdown.Option("Balik seluruh teks"), ft.dropdown.Option("Balik setiap baris")])
+        def run():
+            raw = x.value or ""
+            if mode.value == "Balik setiap baris":
+                return "\n".join(line[::-1] for line in raw.splitlines())
+            return raw[::-1]
+        tool_screen("Text Reverser", "Balik urutan karakter teks.", [x, mode], run)
+
+    def link_email_extractor():
+        x = field("Tempel teks sumber", True, 6)
+        def run():
+            raw = x.value or ""
+            urls = re.findall(r"https?://[^\s<>\"']+|www\.[^\s<>\"']+", raw, flags=re.I)
+            emails = re.findall(r"[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}", raw, flags=re.I)
+            urls = list(dict.fromkeys(urls)); emails = list(dict.fromkeys(emails))
+            return "LINK:\n" + ("\n".join(urls) if urls else "Tidak ditemukan") + "\n\nEMAIL:\n" + ("\n".join(emails) if emails else "Tidak ditemukan")
+        tool_screen("Link & Email Extractor", "Ekstrak URL dan email dari teks.", [x], run)
+
+    def slug_generator():
+        x = field("Judul atau teks")
+        def run():
+            raw = unicodedata.normalize("NFKD", x.value or "").encode("ascii", "ignore").decode("ascii")
+            raw = re.sub(r"[^a-zA-Z0-9]+", "-", raw.lower()).strip("-")
+            return raw or "Slug kosong: masukkan teks terlebih dahulu."
+        tool_screen("Slug Generator", "Buat slug yang ramah URL.", [x], run)
 
     # Developer Tools
     def hash_generator():
@@ -366,14 +441,70 @@ def main(page: ft.Page):
             return quote(s, safe="") if mode.value == "Encode" else unquote(s)
         tool_screen("URL Encoder / Decoder", "Encode atau decode karakter URL.", [x, mode], run)
 
+    def html_tool():
+        x = field("Teks / HTML", True, 5)
+        mode = ft.Dropdown(label="Mode", value="Encode", options=[ft.dropdown.Option("Encode"), ft.dropdown.Option("Decode")])
+        def run():
+            return html.escape(x.value or "", quote=True) if mode.value == "Encode" else html.unescape(x.value or "")
+        tool_screen("HTML Encoder / Decoder", "Encode dan decode entitas HTML.", [x, mode], run)
+
+    def regex_tester():
+        pattern = field("Pola regex")
+        sample = field("Teks yang diuji", True, 5)
+        ignore_case = ft.Checkbox(label="Abaikan huruf besar/kecil", value=False)
+        def run():
+            if not (pattern.value or "").strip():
+                return "Masukkan pola regex terlebih dahulu."
+            flags = re.IGNORECASE if ignore_case.value else 0
+            matches = list(re.finditer(pattern.value, sample.value or "", flags))
+            if not matches:
+                return "Tidak ada kecocokan. Pola valid, tetapi tidak menemukan hasil."
+            return "\n".join(f"{i}. {m.group(0)} (indeks {m.start()}–{m.end()})" for i, m in enumerate(matches, 1))
+        tool_screen("Regex Tester", "Uji pola regex dan lihat posisi kecocokan.", [pattern, sample, ignore_case], run)
+
+    def timestamp_converter():
+        x = field("Unix timestamp atau tanggal ISO 8601", True, 2)
+        mode = ft.Dropdown(label="Konversi", value="Timestamp → Tanggal UTC", options=[ft.dropdown.Option("Timestamp → Tanggal UTC"), ft.dropdown.Option("Tanggal ISO → Timestamp")])
+        def run():
+            value = (x.value or "").strip()
+            if not value: return "Masukkan nilai terlebih dahulu."
+            if mode.value == "Timestamp → Tanggal UTC":
+                number = float(value)
+                if abs(number) >= 1e12: number /= 1000
+                return datetime.fromtimestamp(number, timezone.utc).isoformat()
+            dt = datetime.fromisoformat(value.replace("Z", "+00:00"))
+            if dt.tzinfo is None: dt = dt.replace(tzinfo=timezone.utc)
+            return str(int(dt.timestamp()))
+        tool_screen("Timestamp Converter", "Konversi timestamp detik/milidetik dan ISO 8601.", [x, mode], run)
+
+    def color_converter():
+        x = field("Kode warna HEX atau RGB", False)
+        mode = ft.Dropdown(label="Input", value="HEX", options=[ft.dropdown.Option("HEX"), ft.dropdown.Option("RGB")])
+        def run():
+            value = (x.value or "").strip()
+            if mode.value == "HEX":
+                value = value.lstrip("#")
+                if len(value) == 3: value = "".join(c * 2 for c in value)
+                if not re.fullmatch(r"[0-9a-fA-F]{6}", value): return "Format HEX tidak valid. Contoh: #168BFF"
+                r, g, b = (int(value[i:i+2], 16) for i in (0, 2, 4))
+                return f"HEX: #{value.upper()}\nRGB: {r}, {g}, {b}\nCSS: rgb({r}, {g}, {b})"
+            nums = [int(v.strip()) for v in value.replace("rgb(", "").replace(")", "").split(",")]
+            if len(nums) != 3 or any(v < 0 or v > 255 for v in nums): return "RGB harus berisi tiga angka 0–255."
+            return f"RGB: {nums[0]}, {nums[1]}, {nums[2]}\nHEX: #{''.join(f'{v:02X}' for v in nums)}"
+        tool_screen("Color Converter", "Konversi warna HEX dan RGB.", [x, mode], run)
+
     ACTIONS = {
         "VIRZON TEXT STUDIO": text_studio,
         "Text Analyzer": text_analyzer, "Word Counter": word_counter,
         "Text Cleaner": text_cleaner, "Case Converter": case_converter,
         "Text Comparator": text_comparator, "Duplicate Line Remover": duplicate_remover,
+        "Line Sorter": line_sorter, "Text Reverser": text_reverser,
+        "Link & Email Extractor": link_email_extractor, "Slug Generator": slug_generator,
         "Hash Generator": hash_generator, "Hash Verification": hash_verification,
         "Base64 Encoder / Decoder": base64_tool, "JSON Formatter": json_formatter,
         "UUID Generator": uuid_generator, "URL Encoder / Decoder": url_tool,
+        "HTML Encoder / Decoder": html_tool, "Regex Tester": regex_tester,
+        "Timestamp Converter": timestamp_converter, "Color Converter": color_converter,
     }
 
     def open_tool(name):
@@ -421,12 +552,8 @@ def main(page: ft.Page):
         )
 
     def category_grid():
-        cards = [category_card(x) for x in CATEGORIES]
-        return ft.Column([
-            ft.Row(cards[i:i+2], spacing=8,
-                   vertical_alignment=ft.CrossAxisAlignment.STRETCH)
-            for i in range(0, len(cards), 2)
-        ], spacing=8)
+        # Full-width cards avoid nested Row/expand layout issues on narrow Android screens.
+        return ft.Column([category_card(x) for x in CATEGORIES], spacing=8)
 
     def show_category(name):
         items = TEXT_TOOLS if name == "Text Tools" else DEV_TOOLS if name == "Developer Tools" else None
@@ -455,7 +582,7 @@ def main(page: ft.Page):
                 ft.Text(name, size=16, weight=ft.FontWeight.BOLD),
                 ft.Text(description, size=11, color=MUTED),
                 ft.Divider(color=BORDER),
-                ft.Text("Modul ini belum tersedia pada versi 0.5.1.", size=11, weight=ft.FontWeight.BOLD),
+                ft.Text("Modul ini belum tersedia pada versi 0.5.2.", size=11, weight=ft.FontWeight.BOLD),
                 ft.Text("Fitur akan ditambahkan setelah implementasi dan pengujian selesai.",
                         size=10, color=MUTED),
             ], spacing=9)),
@@ -495,6 +622,15 @@ def main(page: ft.Page):
             ft.Text("Smart Tools. All-in-One.", size=17, weight=ft.FontWeight.BOLD, color=TEXT),
             ft.Text("Utilitas praktis dalam satu aplikasi.", size=10, color=MUTED),
             search,
+            ft.Container(content=ft.Row([
+                ft.Container(ft.Icon(ft.Icons.EDIT_NOTE, color=BLUE, size=25), width=42, height=42,
+                             bgcolor=PANEL_ALT, border_radius=11, alignment=ft.Alignment.CENTER),
+                ft.Column([ft.Text("VIRZON TEXT STUDIO", size=12, weight=ft.FontWeight.BOLD),
+                           ft.Text("Buat teks dengan format campuran otomatis dan manual.", size=9, color=MUTED)],
+                          spacing=2, expand=True),
+                ft.Icon(ft.Icons.CHEVRON_RIGHT, color=MUTED),
+            ], spacing=9), padding=11, bgcolor=PANEL, border_radius=14, ink=True,
+               on_click=lambda e: open_tool("VIRZON TEXT STUDIO")),
             ft.Row([heading("Favorites", "Akses cepat ke tools pilihanmu"),
                     ft.TextButton("Lihat semua", on_click=lambda e: show_favorites())],
                    alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
@@ -522,14 +658,13 @@ def main(page: ft.Page):
         set_body(controls)
 
     def show_tools():
-        set_body([
-            heading("Semua Tools", "Pilih kategori atau langsung buka utilitas."),
-            category_grid(),
-            heading("Text Tools", "Pengolahan teks"),
-            *[tool_row(x) for x in TEXT_TOOLS],
-            heading("Developer Tools", "Utilitas teknis"),
-            *[tool_row(x) for x in DEV_TOOLS],
-        ])
+        controls = [heading("Semua Tools", "Pilih kategori atau langsung buka utilitas."),
+                    heading("Kategori", "Buka kelompok tools yang kamu butuhkan."), category_grid(),
+                    heading("Text Tools", f"{len(TEXT_TOOLS)} utilitas pengolahan teks")]
+        controls.extend(tool_row(x) for x in TEXT_TOOLS)
+        controls.append(heading("Developer Tools", f"{len(DEV_TOOLS)} utilitas developer"))
+        controls.extend(tool_row(x) for x in DEV_TOOLS)
+        set_body(controls)
 
     def show_favorites():
         items = [x for x in all_tools() if x[0] in favorites]
