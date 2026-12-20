@@ -9,11 +9,12 @@ from urllib.parse import quote, unquote
 
 import flet as ft
 
-APP_VERSION = "0.4.2"
+APP_VERSION = "0.5.1"
 NAVY, PANEL, PANEL_ALT = "#0B1424", "#121F33", "#172943"
 BLUE, TEXT, MUTED, BORDER = "#168BFF", "#F4F7FB", "#9AAAC0", "#26364A"
 
 TEXT_TOOLS = [
+    ("VIRZON TEXT STUDIO", "Editor teks advanced: format otomatis dan manual.", ft.Icons.EDIT_NOTE),
     ("Text Analyzer", "Analisis karakter, kata, baris, dan paragraf.", ft.Icons.ANALYTICS),
     ("Word Counter", "Hitung kata dan karakter.", ft.Icons.FORMAT_SIZE),
     ("Text Cleaner", "Rapikan spasi dan baris kosong.", ft.Icons.CLEANING_SERVICES),
@@ -194,6 +195,117 @@ def main(page: ft.Page):
             return "\n".join(output)
         tool_screen("Duplicate Line Remover", "Hapus baris duplikat.", [x, sensitive], run)
 
+    # VIRZON TEXT STUDIO — automatic presets and manual mixed formatting.
+    def text_studio():
+        source = field("Tulis atau tempel teks di sini", True, 6)
+        preset = ft.Dropdown(label="Format otomatis (seluruh teks)", value="Normal", options=[
+            ft.dropdown.Option(v) for v in ["Normal", "Bold", "Italic", "Bold Italic", "Monospace", "Strikethrough"]
+        ])
+        start = ft.TextField(label="Mulai (indeks)", value="0", expand=True)
+        end = ft.TextField(label="Akhir (indeks, tidak termasuk)", value="0", expand=True)
+        manual_style = ft.Dropdown(label="Format manual", value="Bold", options=[
+            ft.dropdown.Option(v) for v in ["Bold", "Italic", "Bold Italic", "Monospace", "Strikethrough", "Normal"]
+        ])
+        output_unicode = ft.TextField(label="Hasil Unicode", multiline=True, min_lines=4, read_only=True, text_size=12)
+        output_markup = ft.TextField(label="Hasil markup WhatsApp / Telegram", multiline=True, min_lines=4, read_only=True, text_size=12)
+        status = ft.Text("Masukkan teks untuk memulai. Indeks dimulai dari 0.", size=10, color=MUTED)
+        current = {"unicode": "", "markup": "", "spans": []}
+
+        def stylize_char(ch, style):
+            def mapped(chars, offset):
+                alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"
+                return dict(zip(alphabet, chars))
+            bold = mapped("𝐀𝐁𝐂𝐃𝐄𝐅𝐆𝐇𝐈𝐉𝐊𝐋𝐌𝐍𝐎𝐏𝐐𝐑𝐒𝐓𝐔𝐕𝐖𝐗𝐘𝐙𝐚𝐛𝐜𝐝𝐞𝐟𝐠𝐡𝐢𝐣𝐤𝐥𝐦𝐧𝐨𝐩𝐪𝐫𝐬𝐭𝐮𝐯𝐰𝐱𝐲𝐳𝟎𝟏𝟐𝟑𝟒𝟓𝟔𝟕𝟖𝟗", 0)
+            italic = mapped("𝐴𝐵𝐶𝐷𝐸𝐹𝐺𝐻𝐼𝐽𝐾𝐿𝑀𝑁𝑂𝑃𝑄𝑅𝑆𝑇𝑈𝑉𝑊𝑋𝑌𝑍𝑎𝑏𝑐𝑑𝑒𝑓𝑔ℎ𝑖𝑗𝑘𝑙𝑚𝑛𝑜𝑝𝑞𝑟𝑠𝑡𝑢𝑣𝑤𝑥𝑦𝑧0123456789", 0)
+            bolditalic = mapped("𝑨𝑩𝑪𝑫𝑬𝑭𝑮𝑯𝑰𝑱𝑲𝑳𝑴𝑵𝑶𝑷𝑸𝑹𝑺𝑻𝑼𝑽𝑾𝑿𝒀𝒁𝒂𝒃𝒄𝒅𝒆𝒇𝒈𝒉𝒊𝒋𝒌𝒍𝒎𝒏𝒐𝒑𝒒𝒓𝒔𝒕𝒖𝒗𝒘𝒙𝒚𝒛0123456789", 0)
+            mono = mapped("𝙰𝙱𝙲𝙳𝙴𝙵𝙶𝙷𝙸𝙹𝙺𝙻𝙼𝙽𝙾𝙿𝚀𝚁𝚂𝚃𝚄𝚅𝚆𝚇𝚈𝚉𝚊𝚋𝚌𝚍𝚎𝚏𝚐𝚑𝚒𝚓𝚔𝚕𝚖𝚗𝚘𝚙𝚚𝚛𝚜𝚝𝚞𝚟𝚠𝚡𝚢𝚣0123456789", 0)
+            table = {"Bold": bold, "Italic": italic, "Bold Italic": bolditalic, "Monospace": mono}
+            if style == "Strikethrough": return ch + "\u0336" if ch != "\n" else ch
+            return table.get(style, {}).get(ch, ch)
+
+        def markup_wrap(value, style):
+            if style == "Bold": return f"*{value}*"
+            if style == "Italic": return f"_{value}_"
+            if style == "Bold Italic": return f"_*{value}*_"
+            if style == "Monospace": return f"`{value}`"
+            if style == "Strikethrough": return f"~{value}~"
+            return value
+
+        def render():
+            raw = source.value or ""
+            spans = sorted(current["spans"], key=lambda x: x[0])
+            u_parts, m_parts, pos = [], [], 0
+            for a, b, style in spans:
+                a, b = max(pos, a), min(len(raw), b)
+                if a > pos:
+                    u_parts.append(raw[pos:a]); m_parts.append(raw[pos:a])
+                chunk = raw[a:b]
+                u_parts.append("".join(stylize_char(c, style) for c in chunk))
+                m_parts.append(markup_wrap(chunk, style))
+                pos = b
+            if pos < len(raw):
+                u_parts.append(raw[pos:]); m_parts.append(raw[pos:])
+            current["unicode"] = "".join(u_parts)
+            current["markup"] = "".join(m_parts)
+            output_unicode.value = current["unicode"]
+            output_markup.value = current["markup"]
+            page.update()
+
+        def automatic():
+            raw = source.value or ""
+            current["spans"] = [] if preset.value == "Normal" or not raw else [(0, len(raw), preset.value)]
+            render()
+            status.value = f"Format otomatis diterapkan: {preset.value}. Kamu masih bisa menambahkan format manual."
+            page.update()
+
+        def manual():
+            raw = source.value or ""
+            try:
+                a, b = int(start.value or "0"), int(end.value or "0")
+                if a < 0 or b > len(raw) or a >= b:
+                    raise ValueError
+            except ValueError:
+                status.value = f"Rentang tidak valid. Gunakan 0 sampai {len(raw)} dan pastikan indeks mulai lebih kecil dari akhir."
+                page.update(); return
+            # Replace overlapping spans to keep formatting predictable.
+            kept = []
+            for x, y, st in current["spans"]:
+                if y <= a or x >= b: kept.append((x, y, st))
+                else:
+                    if x < a: kept.append((x, a, st))
+                    if y > b: kept.append((b, y, st))
+            if manual_style.value != "Normal": kept.append((a, b, manual_style.value))
+            current["spans"] = sorted(kept, key=lambda x: x[0])
+            render()
+            status.value = f"Format {manual_style.value} diterapkan pada indeks {a}–{b}. Format bagian lain tetap dipertahankan."
+            page.update()
+
+        def reset():
+            current["spans"] = []
+            render()
+            status.value = "Semua format dihapus."
+            page.update()
+
+        set_body([
+            ft.Row([ft.IconButton(icon=ft.Icons.ARROW_BACK, icon_color=TEXT, on_click=lambda e: show_category("Text Tools")),
+                    heading("VIRZON TEXT STUDIO", "Advanced text formatting · Automatic + Manual")], vertical_alignment=ft.CrossAxisAlignment.CENTER),
+            panel(ft.Column([
+                ft.Text("1. Editor teks", weight=ft.FontWeight.BOLD, size=12), source,
+                ft.Text("2. Format otomatis", weight=ft.FontWeight.BOLD, size=12), preset,
+                action_button("Terapkan ke seluruh teks", automatic, ft.Icons.AUTO_FIX_HIGH),
+                ft.Divider(color=BORDER),
+                ft.Text("3. Format manual pada bagian tertentu", weight=ft.FontWeight.BOLD, size=12),
+                ft.Text("Contoh: untuk memformat kata ke-2 sampai ke-5, isi indeks mulai dan akhir. Indeks akhir tidak termasuk.", size=10, color=MUTED),
+                ft.Row([start, end], spacing=8), manual_style,
+                action_button("Terapkan ke bagian terpilih", manual, ft.Icons.FORMAT_BOLD),
+                ft.Text("4. Preview hasil", weight=ft.FontWeight.BOLD, size=12), output_unicode,
+                output_markup,
+                ft.Row([action_button("Reset format", reset, ft.Icons.RESTART_ALT)], wrap=True),
+                status,
+                ft.Text("Unicode menampilkan gaya huruf secara langsung. Markup menggunakan penanda yang diproses aplikasi tujuan. Dukungan karakter dan markup dapat berbeda antarplatform.", size=9, color=MUTED),
+            ], spacing=9), 12),
+        ])
+
     # Developer Tools
     def hash_generator():
         x = field("Teks yang akan di-hash", True, 3)
@@ -255,6 +367,7 @@ def main(page: ft.Page):
         tool_screen("URL Encoder / Decoder", "Encode atau decode karakter URL.", [x, mode], run)
 
     ACTIONS = {
+        "VIRZON TEXT STUDIO": text_studio,
         "Text Analyzer": text_analyzer, "Word Counter": word_counter,
         "Text Cleaner": text_cleaner, "Case Converter": case_converter,
         "Text Comparator": text_comparator, "Duplicate Line Remover": duplicate_remover,
@@ -342,7 +455,7 @@ def main(page: ft.Page):
                 ft.Text(name, size=16, weight=ft.FontWeight.BOLD),
                 ft.Text(description, size=11, color=MUTED),
                 ft.Divider(color=BORDER),
-                ft.Text("Modul ini belum tersedia pada versi 0.4.2.", size=11, weight=ft.FontWeight.BOLD),
+                ft.Text("Modul ini belum tersedia pada versi 0.5.1.", size=11, weight=ft.FontWeight.BOLD),
                 ft.Text("Fitur akan ditambahkan setelah implementasi dan pengujian selesai.",
                         size=10, color=MUTED),
             ], spacing=9)),
