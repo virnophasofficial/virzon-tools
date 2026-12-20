@@ -9,7 +9,7 @@ from urllib.parse import quote, unquote
 
 import flet as ft
 
-APP_VERSION = "0.5.0"
+APP_VERSION = "0.4.2"
 NAVY, PANEL, PANEL_ALT = "#0B1424", "#121F33", "#172943"
 BLUE, TEXT, MUTED, BORDER = "#168BFF", "#F4F7FB", "#9AAAC0", "#26364A"
 
@@ -33,7 +33,6 @@ CATEGORIES = [
     ("File Tools", "Informasi dan pengelolaan file.", ft.Icons.FOLDER_OPEN, "Segera hadir"),
     ("Developer Tools", "Utilitas teknis dan developer.", ft.Icons.CODE, "6 tools aktif"),
     ("Device Tools", "Informasi perangkat Android.", ft.Icons.SMARTPHONE, "Segera hadir"),
-    ("Text Studio", "Editor sosial media, caption, thread, dan formatter.", ft.Icons.EDIT_NOTE, "Modul baru"),
     ("Text Tools", "Analisis dan pengolahan teks.", ft.Icons.TEXT_FIELDS, "6 tools aktif"),
     ("Security Tools", "Utilitas keamanan dasar.", ft.Icons.SHIELD, "Segera hadir"),
     ("Project Tools", "Manajemen dan konfigurasi proyek.", ft.Icons.WORKSPACES, "Segera hadir"),
@@ -47,10 +46,8 @@ def main(page: ft.Page):
     body = ft.Column(spacing=13, expand=True, scroll=ft.ScrollMode.AUTO)
     favorites, history = set(), []
 
-    STUDIO_ITEM = ("VIRZON TEXT STUDIO", "Editor lanjutan untuk caption, thread, story, dan format teks.", ft.Icons.EDIT_NOTE)
-
     def all_tools():
-        return [STUDIO_ITEM] + TEXT_TOOLS + DEV_TOOLS
+        return TEXT_TOOLS + DEV_TOOLS
 
     def get_tool(name):
         return next((x for x in all_tools() if x[0] == name), None)
@@ -257,240 +254,6 @@ def main(page: ft.Page):
             return quote(s, safe="") if mode.value == "Encode" else unquote(s)
         tool_screen("URL Encoder / Decoder", "Encode atau decode karakter URL.", [x, mode], run)
 
-
-    # VIRZON TEXT STUDIO — local editor, Unicode + native markup
-    studio_drafts = []
-
-    def unicode_style(value, style):
-        maps = {
-            "Bold": (0x1D400, 0x1D41A),
-            "Italic": (0x1D434, 0x1D44E),
-            "Bold Italic": (0x1D468, 0x1D482),
-            "Monospace": (0x1D670, 0x1D68A),
-        }
-        if style == "Normal":
-            return value
-        if style == "Small Caps":
-            small = str.maketrans({
-                "a":"ᴀ","b":"ʙ","c":"ᴄ","d":"ᴅ","e":"ᴇ","f":"ꜰ","g":"ɢ","h":"ʜ",
-                "i":"ɪ","j":"ᴊ","k":"ᴋ","l":"ʟ","m":"ᴍ","n":"ɴ","o":"ᴏ","p":"ᴘ",
-                "q":"ǫ","r":"ʀ","s":"ꜱ","t":"ᴛ","u":"ᴜ","v":"ᴠ","w":"ᴡ","x":"x","y":"ʏ","z":"ᴢ"
-            })
-            return value.lower().translate(small)
-        if style == "Strikethrough":
-            return "".join(ch + ("\u0336" if ch.strip() else "") for ch in value)
-        if style in maps:
-            upper, lower = maps[style]
-            out = []
-            for ch in value:
-                if "A" <= ch <= "Z":
-                    out.append(chr(upper + ord(ch) - 65))
-                elif "a" <= ch <= "z":
-                    out.append(chr(lower + ord(ch) - 97))
-                elif "0" <= ch <= "9" and style in ("Bold", "Bold Italic", "Monospace"):
-                    starts = {"Bold": 0x1D7CE, "Bold Italic": 0x1D7CE, "Monospace": 0x1D7F6}
-                    out.append(chr(starts[style] + ord(ch) - 48))
-                else:
-                    out.append(ch)
-            return "".join(out)
-        return value
-
-    def split_thread(text, limit):
-        text = text.strip()
-        if not text:
-            return []
-        parts, current = [], ""
-        for paragraph in text.splitlines():
-            words = paragraph.split()
-            for word in words:
-                if len(word) > limit:
-                    # Keep oversized tokens intact rather than corrupting URLs/hashtags.
-                    if current:
-                        parts.append(current)
-                        current = ""
-                    parts.append(word)
-                    continue
-                candidate = word if not current else current + " " + word
-                if len(candidate) <= limit:
-                    current = candidate
-                else:
-                    if current:
-                        parts.append(current)
-                    current = word
-            if current:
-                parts.append(current)
-                current = ""
-        if current:
-            parts.append(current)
-        total = len(parts)
-        return [f"{i}/{total}\n{part}" for i, part in enumerate(parts, 1)]
-
-    def show_text_studio(initial_output=""):
-        record("VIRZON TEXT STUDIO")
-        editor = field("Tulis atau tempel teks di sini", True, 7)
-        mode = ft.Dropdown(
-            label="Jenis format",
-            value="Unicode Bold",
-            options=[ft.dropdown.Option(v) for v in [
-                "Unicode Bold", "Unicode Italic", "Unicode Bold Italic",
-                "Unicode Monospace", "Unicode Small Caps", "Unicode Strikethrough",
-                "WhatsApp / Telegram Bold", "WhatsApp / Telegram Italic",
-                "WhatsApp Strikethrough", "WhatsApp Monospace",
-                "Telegram Markdown Bold", "Telegram Markdown Italic",
-                "Normal (tanpa format)"
-            ]]
-        )
-        platform = ft.Dropdown(
-            label="Tujuan / template",
-            value="General",
-            options=[ft.dropdown.Option(v) for v in [
-                "General", "Instagram Caption", "Facebook Post", "TikTok Caption",
-                "X Post", "WhatsApp Message", "Telegram Post", "Story",
-                "Announcement", "Promotional Post"
-            ]]
-        )
-        thread_limit = ft.Dropdown(
-            label="Batas karakter per bagian thread",
-            value="280",
-            options=[ft.dropdown.Option(str(v)) for v in [140, 200, 280, 500, 1000]]
-        )
-        output = ft.TextField(
-            label="Hasil / Preview teks", multiline=True, min_lines=7,
-            read_only=True, value=initial_output, text_size=12,
-            border_radius=10, border_color="#30435D"
-        )
-        status = ft.Text("Editor lokal • Unicode dan markup platform", size=10, color=MUTED)
-
-        def formatted_text():
-            raw = editor.value or ""
-            selected = mode.value or "Normal (tanpa format)"
-            if selected.startswith("Unicode "):
-                return unicode_style(raw, selected.replace("Unicode ", ""))
-            if selected == "WhatsApp / Telegram Bold":
-                return "*" + raw + "*"
-            if selected == "WhatsApp / Telegram Italic":
-                return "_" + raw + "_"
-            if selected == "WhatsApp Strikethrough":
-                return "~" + raw + "~"
-            if selected == "WhatsApp Monospace":
-                return "```" + raw + "```"
-            if selected == "Telegram Markdown Bold":
-                return "**" + raw + "**"
-            if selected == "Telegram Markdown Italic":
-                return "__" + raw + "__"
-            return raw
-
-        def template_text():
-            raw = (editor.value or "").strip()
-            target = platform.value or "General"
-            if target == "Instagram Caption":
-                return raw + ("\n\n" if raw else "") + "📌 Simpan postingan ini jika bermanfaat.\n\n#Inspiration #DailyPost"
-            if target == "Facebook Post":
-                return raw + ("\n\n" if raw else "") + "Bagaimana menurut kalian? Tulis pendapat di komentar."
-            if target == "TikTok Caption":
-                return raw + ("\n\n" if raw else "") + "✨ Jangan lupa follow untuk konten berikutnya!"
-            if target == "X Post":
-                return raw
-            if target == "WhatsApp Message":
-                return raw
-            if target == "Telegram Post":
-                return raw
-            if target == "Story":
-                return "✨ CERITA HARI INI\n\n" + raw + "\n\n—"
-            if target == "Announcement":
-                return "📢 PENGUMUMAN\n\n" + raw + "\n\nTerima kasih atas perhatiannya."
-            if target == "Promotional Post":
-                return "🔥 INFORMASI / PROMO\n\n" + raw + "\n\n📩 Hubungi kami untuk informasi lebih lanjut."
-            return raw
-
-        def generate():
-            raw = template_text()
-            selected = mode.value or ""
-            # For native formatting, wrap content after template creation only when editor is raw.
-            if selected.startswith("Unicode "):
-                output.value = unicode_style(raw, selected.replace("Unicode ", ""))
-            elif selected == "WhatsApp / Telegram Bold":
-                output.value = "*" + raw + "*"
-            elif selected == "WhatsApp / Telegram Italic":
-                output.value = "_" + raw + "_"
-            elif selected == "WhatsApp Strikethrough":
-                output.value = "~" + raw + "~"
-            elif selected == "WhatsApp Monospace":
-                output.value = "```" + raw + "```"
-            elif selected == "Telegram Markdown Bold":
-                output.value = "**" + raw + "**"
-            elif selected == "Telegram Markdown Italic":
-                output.value = "__" + raw + "__"
-            else:
-                output.value = raw
-            status.value = f"Selesai • {len(output.value)} karakter"
-            page.update()
-
-        def generate_thread():
-            chunks = split_thread(editor.value or "", int(thread_limit.value or "280"))
-            output.value = "\n\n".join(chunks) if chunks else "Masukkan teks terlebih dahulu."
-            status.value = f"Thread • {len(chunks)} bagian"
-            page.update()
-
-        def save_draft():
-            value = output.value or ""
-            if not value.strip():
-                status.value = "Buat hasil terlebih dahulu sebelum menyimpan draft."
-            else:
-                studio_drafts.insert(0, {"title": (platform.value or "Draft")[:40], "text": value})
-                del studio_drafts[20:]
-                status.value = f"Draft tersimpan di sesi ini ({len(studio_drafts)} draft)."
-            page.update()
-
-        def show_drafts():
-            controls = [ft.Row([
-                ft.IconButton(icon=ft.Icons.ARROW_BACK, on_click=lambda e: show_text_studio()),
-                heading("Draft Studio", "Draft tersimpan selama aplikasi berjalan.")
-            ], vertical_alignment=ft.CrossAxisAlignment.CENTER)]
-            if not studio_drafts:
-                controls.append(panel(ft.Text("Belum ada draft tersimpan.", color=MUTED, size=11)))
-            for idx, draft in enumerate(studio_drafts):
-                def load_draft(e, value=draft["text"]):
-                    show_text_studio(value)
-                controls.append(panel(ft.Column([
-                    ft.Text(draft["title"], weight=ft.FontWeight.BOLD, size=12),
-                    ft.Text(draft["text"], color=MUTED, size=10, max_lines=3),
-                    ft.Button("Muat ke editor", on_click=load_draft)
-                ], spacing=6)))
-            set_body(controls)
-
-        set_body([
-            ft.Row([
-                ft.IconButton(icon=ft.Icons.ARROW_BACK, icon_color=TEXT,
-                              on_click=lambda e: show_tools()),
-                heading("VIRZON TEXT STUDIO", "Advanced social text editor"),
-                ft.IconButton(icon=ft.Icons.FOLDER_OPEN, tooltip="Draft",
-                              on_click=lambda e: show_drafts())
-            ], vertical_alignment=ft.CrossAxisAlignment.CENTER),
-            panel(ft.Column([
-                ft.Text("Editor", size=13, weight=ft.FontWeight.BOLD),
-                editor,
-                platform,
-                mode,
-                ft.Row([
-                    action_button("Format / Buat", generate, ft.Icons.AUTO_FIX_HIGH),
-                    action_button("Buat Thread", generate_thread, ft.Icons.FORMAT_LIST_NUMBERED),
-                ], wrap=True, spacing=7),
-                output,
-                ft.Row([
-                    action_button("Salin Hasil", lambda: (GenCopy(output.value or ""), setattr(status, "value", "Hasil disalin."), page.update()), ft.Icons.CONTENT_COPY),
-                    action_button("Simpan Draft", save_draft, ft.Icons.SAVE_OUTLINED),
-                ], wrap=True, spacing=7),
-                status,
-                ft.Text("Catatan: Unicode font adalah karakter khusus, bukan font asli. Dukungan tampilan dapat berbeda antarperangkat. Markup *bold*, _italic_, ~strike~ dan ```monospace``` hanya dirender oleh aplikasi yang mendukung sintaks tersebut.", size=9, color=MUTED),
-            ], spacing=10), 12),
-        ])
-
-    def GenCopy(value):
-        # Clipboard API is provided by Flet; failures are shown by the host.
-        page.set_clipboard(value)
-
-
     ACTIONS = {
         "Text Analyzer": text_analyzer, "Word Counter": word_counter,
         "Text Cleaner": text_cleaner, "Case Converter": case_converter,
@@ -502,9 +265,7 @@ def main(page: ft.Page):
 
     def open_tool(name):
         item = get_tool(name)
-        if name == "VIRZON TEXT STUDIO":
-            show_text_studio()
-        elif item and name in ACTIONS:
+        if item and name in ACTIONS:
             ACTIONS[name]()
         else:
             placeholder(name)
@@ -555,9 +316,6 @@ def main(page: ft.Page):
         ], spacing=8)
 
     def show_category(name):
-        if name == "Text Studio":
-            show_text_studio()
-            return
         items = TEXT_TOOLS if name == "Text Tools" else DEV_TOOLS if name == "Developer Tools" else None
         if items is None:
             placeholder(name)
@@ -584,7 +342,7 @@ def main(page: ft.Page):
                 ft.Text(name, size=16, weight=ft.FontWeight.BOLD),
                 ft.Text(description, size=11, color=MUTED),
                 ft.Divider(color=BORDER),
-                ft.Text("Modul ini belum tersedia pada versi 0.5.0.", size=11, weight=ft.FontWeight.BOLD),
+                ft.Text("Modul ini belum tersedia pada versi 0.4.2.", size=11, weight=ft.FontWeight.BOLD),
                 ft.Text("Fitur akan ditambahkan setelah implementasi dan pengujian selesai.",
                         size=10, color=MUTED),
             ], spacing=9)),
@@ -640,9 +398,7 @@ def main(page: ft.Page):
                             size=9, color=MUTED),
                 ], spacing=2, expand=True),
             ], spacing=9), 11))
-        controls += [heading("Featured", "Editor sosial media"),
-                     tool_row(STUDIO_ITEM),
-                     heading("Kategori Tools", "Jelajahi utilitas berdasarkan kategori"), category_grid(),
+        controls += [heading("Kategori Tools", "Jelajahi utilitas berdasarkan kategori"), category_grid(),
                      ft.Row([heading("Baru digunakan", "Riwayat sesi ini"),
                              ft.TextButton("Lihat semua", on_click=lambda e: show_history())],
                             alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
@@ -656,8 +412,6 @@ def main(page: ft.Page):
         set_body([
             heading("Semua Tools", "Pilih kategori atau langsung buka utilitas."),
             category_grid(),
-            heading("VIRZON TEXT STUDIO", "Editor sosial media dan pengelolaan draft"),
-            tool_row(STUDIO_ITEM),
             heading("Text Tools", "Pengolahan teks"),
             *[tool_row(x) for x in TEXT_TOOLS],
             heading("Developer Tools", "Utilitas teknis"),
@@ -711,7 +465,7 @@ def main(page: ft.Page):
                 ft.Text("https://virnophas.netlify.app/", color=MUTED, size=10),
                 ft.Divider(color=BORDER),
                 ft.Text("Catatan", weight=ft.FontWeight.BOLD, size=12),
-                ft.Text("Favorites, History, dan Draft Studio pada v0.5.0 masih tersimpan selama aplikasi berjalan. "
+                ft.Text("Favorites dan History pada v0.4.2 masih tersimpan selama aplikasi berjalan. "
                         "Data kembali kosong setelah aplikasi ditutup.", color=MUTED, size=10),
             ], spacing=8)),
         ])
