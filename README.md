@@ -8,36 +8,37 @@
 - Framework: Python + Flet 1.1.3
 - Official website: https://virnophas.netlify.app/
 
-## What's new in 0.4.0
+# VIRZON TOOLS v0.5.0
 
-### Branding
-- Added `src/assets/icon.png` for generated platform launcher icons.
-- Added `src/assets/splash.png` for the startup splash artwork.
-- Dark Navy splash background.
+**Smart Tools. All-in-One.**
 
-### Functional Text Tools
-- Text Analyzer
-- Word Counter
-- Text Cleaner
-- Case Converter
-- Text Comparator
-- Duplicate Line Remover
+## Update v0.5.0 — VIRZON TEXT STUDIO
+- Advanced social text editor.
+- Unicode Bold, Italic, Bold Italic, Monospace, Small Caps, dan Strikethrough.
+- Markup untuk WhatsApp/Telegram dan Telegram Markdown.
+- Template caption untuk Instagram, Facebook, TikTok, X, WhatsApp, dan Telegram.
+- Template Story, Announcement, dan Promotional Post.
+- Thread splitter dengan batas karakter yang dapat dipilih.
+- Preview hasil, salin hasil, dan simpan draft selama sesi aplikasi.
+- Tetap mempertahankan 12 tools Text dan Developer sebelumnya.
+- Semua pemrosesan teks berlangsung lokal di perangkat.
 
-### Functional Developer Tools
-- Hash Generator (MD5, SHA-1, SHA-256, SHA-512)
-- Hash Verification
-- Base64 Encoder / Decoder
-- JSON Formatter / Validator
-- UUID v4 Generator
-- URL Encoder / Decoder
+## Upload ke GitHub
+1. Ekstrak ZIP.
+2. Ganti `src/main.py`.
+3. Ganti `pyproject.toml`.
+4. Ganti `README.md` bila diperlukan.
+5. Pertahankan folder `src/assets` yang sudah ada, terutama `virzon-symbol.png`.
+6. Jangan mengganti `.github/workflows/build-apk.yml` jika workflow sebelumnya sudah berhasil.
+7. Commit perubahan dan jalankan GitHub Actions.
 
-All listed tools process input locally on the device. The remaining File, Device,
-Security, and Project categories are roadmap placeholders and are not represented
-as completed features in this release.
+## Catatan teknis
+- Draft disimpan di memori selama aplikasi berjalan; belum permanen setelah aplikasi ditutup.
+- Unicode styled text memakai karakter Unicode Mathematical Alphanumeric Symbols. Tidak semua karakter/emoji memiliki varian dan tampilan dapat berbeda antarfont/perangkat.
+- Markup WhatsApp/Telegram adalah teks bertanda (misalnya `*bold*`), bukan rich text editor yang otomatis merender format di aplikasi tujuan.
+- Thread splitter menghitung karakter Python dari teks dan mempertahankan token panjang (misalnya URL) agar tidak dipotong di tengah. Batas karakter X dapat berubah sewaktu-waktu; sesuaikan batas sebelum publikasi.
+- Fitur copy menggunakan clipboard Flet.
+- Fitur ini tidak mengirim atau mempublikasikan konten ke akun sosial media.
 
-## Build
-Run `Build Virzon Tools APK` in GitHub Actions and download the APK from Artifacts.
-
-## Security
-Never commit credentials, Telegram sessions, API keys, password vaults,
-or private user data to this repository.
+## Versi
+`0.5.0`
